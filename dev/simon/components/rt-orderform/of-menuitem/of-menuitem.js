@@ -3,7 +3,7 @@
 const [compName] = rtlib.parseCompURL(import.meta.url);
 
 customElements.define(
-  compName,
+  compName.slice(compName.lastIndexOf('/') + 1),
   class extends rtBC.RTBaseClass {
     //+++++ Lifecycle Events
     //--- constructor
