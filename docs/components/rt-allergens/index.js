@@ -1,0 +1,1 @@
+const t=import.meta.url.split("/"),e={dependancies:[[t[t.length-2],"al-allergen"]]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${t.slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,e)}catch(t){throw console.error(t),t}
