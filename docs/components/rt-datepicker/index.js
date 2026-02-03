@@ -1,1 +1,1 @@
-const t=import.meta.url.split("/"),e={dependencies:[[t[t.length-2],"dp-date"]]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${t.slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,e)}catch(t){throw console.error(t),t}
+const t=import.meta.url.split("/"),i={dependancies:[[t[t.length-2],"dp-date"]]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${t.slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,i)}catch(t){throw console.error(t),t}
