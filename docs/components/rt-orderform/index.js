@@ -1,1 +1,1 @@
-const t={dependencies:["rt-menuitem","rt-itemdata","rt-lineitem","rt-pickuplocations","rt-form-field"]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${import.meta.url.split("/").slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,t)}catch(t){throw console.error(t),t}
+const t=import.meta.url.split("/"),i={dependancies:[[t[t.length-2],"of-menuitem"]]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${t.slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,i)}catch(t){throw console.error(t),t}
