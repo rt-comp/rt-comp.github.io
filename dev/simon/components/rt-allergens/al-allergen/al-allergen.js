@@ -20,7 +20,7 @@ customElements.define(
 
         //--- connectedCallback
         connectedCallback() {
-        // imgpath should hold a path to where all images reside
+            // imgpath should hold a path to where the requied image reside
             const imgPath = this.getAttribute('imgpath')
             // Create a new image node
             const _imgNode = new Image();
