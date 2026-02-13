@@ -463,13 +463,13 @@ customElements.define(compName,
       const imgPath = this.querySelector("form-config span#imgpath").textContent;
       // Collect all <rt-itemdata> elements
       const nodes = [...this.querySelectorAll('rt-itemdata')];
-      // ...then create a new <of-menuitem> element for each, assigned to 'menu-items' slot  
+      // ...then create a new <of-menuitem> element for each item and assign to 'menu-items' slot  
       this.append(...nodes.map(element => {
         let elementAttrs = {
           id: `mi-${element.id}`,
           slot: 'menu-items'
         };
-        // Attempt to retrieve image
+        // Has an <img> tag been provided for this item? 
         let imgNode = element.querySelector('img')
         // Add bgimg attribute if img element found
         if (imgNode) elementAttrs.bgimg = `${imgPath}/${imgNode.getAttribute('file')}`
@@ -596,9 +596,9 @@ customElements.define(compName,
         // Append fragment to lightDOM 
         this.appendChild(frag);
 
-        // Determine all component dependancies - including from menu data 
-        // 'Set' used to remove duplicates) 
+        // Determine all component dependancies from menu data 
         //  Get all nodes in this components LightDOM and convert from nodeList to array
+        // 'Set' used to remove duplicates) 
         const dependancies = [...new Set(Array.from(this.querySelectorAll('*'))
           //   Convert nodes to tagNames and set non-components to 'undefined'
           .map(el => {
@@ -607,8 +607,7 @@ customElements.define(compName,
           })
           // remove 'undefined' elements
           .filter(el => el)
-          // Ensure these elements are included in dependancies
-          .concat(['rt-lineitem']))];
+        )];
         //  Load all modules found 
         await Promise.all(dependancies.map(async (depComp) => {
           try {

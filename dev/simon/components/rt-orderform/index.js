@@ -4,10 +4,11 @@
 const compUrlArray = import.meta.url.split('/');
 const comp = compUrlArray[compUrlArray.length - 2];
 
-// Load unique sub-components
+// Load any required dependancies that will not be found in menu file
 const options = {
   dependancies: [
-    [comp, 'of-menuitem']
+    [comp, 'of-menuitem'],
+    'rt-lineitem'
   ]
 }
 

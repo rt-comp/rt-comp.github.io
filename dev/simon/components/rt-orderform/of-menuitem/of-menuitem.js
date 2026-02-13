@@ -8,7 +8,7 @@ customElements.define(
     //+++++ Lifecycle Events
     //--- constructor
     constructor() {
-      // Attach contents of template - placed in document.head byrtlib.loadComponent()
+      // Attach contents of template - placed in document.head by rtlib.loadComponent()
       super().attachShadow({ mode: "open" }).append(this.$getTemplate());
 
       //###### Event Listeners
@@ -16,7 +16,7 @@ customElements.define(
       this.addEventListener('click', () => {
         this.$dispatch({
           name: 'initdetails',
-          detail: { id: this.id.slice(3) }
+          detail: { id: this.id.slice(3) } // id is prepended with 'mi-'
         });
       });
     }
