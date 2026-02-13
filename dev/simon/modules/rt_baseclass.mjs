@@ -19,9 +19,7 @@ class RTBaseClass extends HTMLElement {
     if (this.$attr !== null ) {
       return this.$attr(attr)
         .split(delimiter)
-        .map(
-          x => Number(x) || console.error(attr, "contains illegal number", x)
-        );
+        .map(x => Number(x));
     } else console.error('$attr2NumArray(): ',attr, 'does not exist')
   }
 
@@ -109,6 +107,14 @@ class RTBaseClass extends HTMLElement {
   // Formate a date object to locale (default NL)  string
   $localeDate(date, locale = 'nl-NL', options = {}) {
     return Intl.DateTimeFormat(locale, options).format(date);
+  }
+
+  $map2JSON(map){
+    return JSON.stringify(Object.fromEntries(map))
+  }
+
+  $JSON2map(string){
+    return new Map(Object.entries(JSON.parse(string)))
   }
 }
 

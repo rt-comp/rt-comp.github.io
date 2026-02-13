@@ -1,1 +1,1 @@
-const moduleName=import.meta.url.split("/").slice(-2)[0],components=(console.time("loadModules for "+moduleName),["rt-plusminus"]);Promise.all(components.map(o=>import(`../${o}/index.js`))).then(()=>{console.timeEnd("loadModules for "+moduleName),rtlib.loadComponent(import.meta.url)});
+const t={dependancies:["rt-plusminus"]};try{"undefined"==typeof rtlib&&(window.rtlib=await import(`${import.meta.url.split("/").slice(0,-3).join("/")}/modules/rt.mjs`)),rtlib.init(import.meta.url,t)}catch(t){throw console.error(t),t}

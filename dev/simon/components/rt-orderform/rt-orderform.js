@@ -8,14 +8,13 @@ const [compName, basePath] = rtlib.parseCompURL(import.meta.url);
 customElements.define(compName,
   class extends rtBC.RTBaseClass {
     /// ### PRIVATE CLASS FIELDS
-    #_sR;           // shadowRoot node
-    #_menu;         // Menu node
-    #_details;      // Product Details node
-    #_form;         // Form node
-    #_cart;         // Cart node
-    #_cartContents; // Object with current contents of the cart
-    /// ### PUBLIC CLASS FIELDS
-    _cartExposed    // Allow access to cart contents - only ever written, never read
+    #_cart;         // Node - Cart
+    #_details;      // Node - Product Details
+    #_form;         // Node - Form
+    #_menu;         // Node - Menu
+    #_sR;           // Node - shadowRoot
+    #cartContents;  // Map - current contents of the cart
+    #mobile;        // Boolean - is client a mobile device (small screen)
 
     // +++ Lifecycle Events
     //--- constructor
@@ -27,6 +26,7 @@ customElements.define(compName,
       // Attach contents of template placed in document.head by LoadComponent()
       this.#_sR.append(this.$getTemplate());
 
+      const _this = this;
       // Set this component as the 'eventbus' - used for handling event communications between components
       this.id = 'eventBus';
 
@@ -36,13 +36,20 @@ customElements.define(compName,
       this.#_menu = this.#_sR.querySelector('#menu-items-container');
       this.#_cart = this.#_sR.querySelector('#cart');
 
-      // If it exists, load any locally stored cart contents into memory (array of objects)
-      this.#_cartContents = JSON.parse(localStorage.getItem('currentOrder')) || [];
-      this._cartExposed = this.#_cartContents;
+      // Initialise private field with Map derived from cart Storage Object ...or empty Object if it doesn't exist
+      this.#cartContents = new Map(Object.entries(JSON.parse(localStorage.getItem('currentOrder')) || {}));
 
-      //-- Event Listeners
-      //___ initmenu - Display product information when product chosen
-      this.addEventListener('initmenu', (e) => this.#detailsInitItemValues(e));
+      // Check for small screen (mobile device)
+      this.#mobile = window.matchMedia("(max-width: 430px)").matches;
+
+      //##### Event Listeners
+      //___ initdetails - Display product information when product chosen
+      // Use event object to pass 'this' node 
+      const initDeetsFunc = {
+        handleEvent: this.#detailsInitItemValues,
+        orderNode: this
+      }
+      this.addEventListener('initdetails', initDeetsFunc);
 
       /// Responding to +/- clicks
       //___ updatecountitem - Determine button appearance based on changes made to itemLines
@@ -56,9 +63,9 @@ customElements.define(compName,
       /// Button Actions
       ///- Product Details
       //___ close dialog
-      this.#_sR.querySelector('#product-details-close').addEventListener('click', this.#detailsInitItemValues);
+      this.#_sR.querySelector('#product-details-close').addEventListener('click', initDeetsFunc);
       //___ add-items_click - Add the currently selected items to the cart
-      this.#_sR.querySelector('#prod-add-but').addEventListener('click', this.#detailsButtonClick);
+      this.#_sR.querySelector('#prod-add-but').addEventListener('click', (e) => this.#detailsButtonClick(e));
       ///- Cart
       //___ place-order_click - Dispatch completed order to enclosing code
       this.#_sR.querySelector('#further-but').addEventListener('click', () => this.#orderContinue());
@@ -79,8 +86,10 @@ customElements.define(compName,
     //--- connectedCallback
     connectedCallback() {
       if (typeof rtForm !== 'undefined') rtForm.getStyle(this, rtForm.findNode(this));
-      // Inform containing code that 
-      this.$dispatch({ name: 'formready' });
+      // Inform containing code that form is ready to load menu
+      setTimeout(() => {
+        this.$dispatch({ name: 'formready' });
+      }, 0);
     }
 
     //+++ End of Lifecycle Events
@@ -126,10 +135,10 @@ customElements.define(compName,
       if (newBut) buttons.get(newBut).style.display = '';
     }
 
-    //--- #cartCurOrderStorUpdate
-    // The current order information is stored in this.#_cartContents as an array of objects and is also mirrored as a JSON string in a local Storage object ('currentOrder')
-    // When a change is made to the order then this.#_cartContents is updated, the Storage object is rewritten and the cart rebuilt from the Storage object.
-    #cartCurOrderStorUpdate(item) {
+    //--- #cartCurOrderUpdate
+    // Check if the provided item is a modification to the contents of the Map in this.#cartContents.
+    // Return boolean of updated status
+    #cartCurOrderUpdate(item) {
       /*
       parameter 'item is expect to be a Map of structure
         [
@@ -139,50 +148,42 @@ customElements.define(compName,
       */
       // Check item is as expected
       if (!(item instanceof Map && item.has('prodID') && item.has('count'))) {
-        console.error('#cartCurOrderStorUpdate() : "item" not in expected form');
+        console.error('#cartCurOrderUpdate() : "item" not in expected form');
         return
       }
-
-      // No changes made yet
+      // Initialise flags
       const flags = new Map([
         ['updated', false],
         ['found', false]
       ]);
-      // Check if there is a need to search the current cart
-      if (this.#_cartContents.length > 0) {
-        // If this.#_cartContents is not an empty array then search for existing cart entries for a match
-        for (const currentItem of this.#_cartContents) {
-          // Found a match?
-          if (item.get('prodID') === currentItem.prodID) {
-            flags.set('found', true);
-            // Has the value changed
-            if (item.get('count') !== currentItem.count) {
-              // If new value is 0 then remove item from cart
-              if (item.get('count') === 0) this.#_cartContents.splice(this.#_cartContents.indexOf(currentItem), 1);
-              // else modify the value
-              else currentItem.count = item.get('count');
-              // Cart update has been made
-              flags.set('updated', true);
-            }
-            // Match found so quite search
-            break;
+      const prodID = item.get('prodID');
+      const count = item.get('count')
+      // Check if there is anything in the cart that needs searching
+      if (this.#cartContents.size > 0) {
+        // Search Map for existing cart entries for this product
+        if (this.#cartContents.has(prodID)) {
+          // Found a match
+          flags.set('found', true);
+          // Has the value changed?
+          if (count !== this.#cartContents.get(prodID)) {
+            // If new value is 0 then remove item from Map
+            if (count === 0) this.#cartContents.delete(prodID);
+            // else update the value
+            else this.#cartContents.set(prodID, count);
+            // Cart update has been made
+            flags.set('updated', true);
           }
         }
       }
-      // No match found so, if count > 0, add new item to cart
-      if (!flags.get('found') && item.get('count') > 0) {
-        // Add the modified object to the array
-        this.#_cartContents.push({
-          prodID: item.get('prodID'),
-          count: item.get('count')
-        });
+
+      // No match found in Map so, if new count > 0, add new item to cart
+      if (!flags.get('found') && count > 0) {
+        // Add the new item to the map
+        this.#cartContents.set(prodID, count);
         flags.set('updated', true);
-      }
+      };
 
-      // If #_cartContents updated then update _cartExposed
-      if (flags.get('updated')) this._cartExposed = this.#_cartContents
-
-      // Does local storage need updating?
+      // Has this.#cartContents been updated?
       return flags.get('updated');
     }
 
@@ -196,12 +197,14 @@ customElements.define(compName,
 
       // Initialise order total
       let orderTotal = 0;
-      if (this.#_cartContents.length) {
-        // Append a new node for each element of the stored array
-        this.append(...this.#_cartContents.map((lineData) => {
+      if (this.#cartContents.size) {
+        // Initialise array of new nodes
+        const newNodes = [];
+        // Cycle through cart entries
+        this.#cartContents.forEach((count, prodID) => {
           // Build node's innerHTML
           //  Get rt-itemline node corresponding to ProdID
-          const itemLine = this.querySelector(`rt-itemline[prodid="${lineData.prodID}"]`);
+          const itemLine = this.querySelector(`rt-itemline[prodid="${prodID}"]`);
           //  Get enclosing rt-itemvariety
           const itemVar = itemLine.parentElement;
           //  Get enclosing <rt-itemdata> 
@@ -212,25 +215,23 @@ customElements.define(compName,
           // Get unit price for rt-itemline 
           const unitPrice = itemLine.getAttribute('prijs');
           // Add this line value to order total
-          orderTotal += parseInt(unitPrice) * lineData.count;
+          orderTotal += parseInt(unitPrice) * count;
 
           // create new node for appending
-          return this.$createElement({
+          newNodes.push(this.$createElement({
             tag: 'rt-lineitem',
             innerHTML: itemText,
             attrs: {
               slot: 'cart',
-              prodid: lineData.prodID,
+              prodid: prodID,
               // count: lineData.count,
               unit: unitPrice
             }
-          });
-        }
-        ));
-        this.#_cartContents.forEach((item) => {
-          this.querySelector(`rt-lineitem[prodid="${item.prodID}"]`).count = item.count;
-
+          }));
         });
+
+        // Add the new nodes to the DOM
+        this.append(...newNodes);
       };
 
       // Display new order total
@@ -257,16 +258,44 @@ customElements.define(compName,
     }
 
     //--- #detailsButtonClicked()
+    // Apply all changed made in details popup to cart
     #detailsButtonClick(e) {
       if (e) {
-        // Node of interest should be 1st item in array
-        const node = e.composedPath()[0];
-        // Check we got expected node
-        if (node.id === 'prod-add-but') {
-          // Apply all new values to cart if button enabled
-          if (!node.classList.contains('button-dis')) this.#detailsUpdateCart()
+        e.stopPropagation();
+        // Check we got expected node and button is enabled
+        if (e.target.id !== 'prod-add-but' || e.target.classList.contains('button-dis')) return;
+
+        // Initialise flags
+        const flags = new Map([
+          ['changed', false]
+        ])
+        // Get any updated lines, should be > 0 for button to be enabled
+        const updatedLines = this.querySelectorAll('[slot="active-data"] rt-itemline[updated]');
+        // Shouldn't be able to click button if zero elements returned so this check is just for sanity
+        if (updatedLines.length === 0) return;
+
+        updatedLines.forEach(node => {
+          // Update the currentorder Storage object if there is 1 or more the new values 
+          if (this.#cartCurOrderUpdate(new Map([
+            ['prodID', node.$attr('prodid')],
+            ['count', parseInt(node.count)]
+          ])) && !flags.get('changed')) flags.set('changed', true);
+          // Mark node as processed
+          node.removeAttribute('updated');
+        });
+
+        // Has anything changed?
+        if (flags.get('changed')) {
+          // If cart not empty then convert the current order Map to a JSON-encoded object and store in local Storage object
+          if (this.#cartContents.size > 0) localStorage.setItem('currentOrder', this.$map2JSON(this.#cartContents));
+          // If cart empty then delete Storage object
+          else localStorage.removeItem('currentOrder');
+          // Rebuild cart using latest data
+          this.#cartRebuild();
         }
       }
+      // Close the dialog
+      this.#detailsInitItemValues();
     }
 
     //--- #detailsButtonDisplay
@@ -293,76 +322,48 @@ customElements.define(compName,
     // Display #product-details dialog with requested data.
     // Close dialog if called manually with no parameter
     #detailsInitItemValues(e) {
-      // Declare in function global scope
-      let newItem;
-      // Handle event if present
+      // If called from event then initialise and display else close 
       if (e instanceof Event) {
+        // Stop event propagation and reset value of orderNode
         e.stopPropagation();
-        newItem = e.detail.id;
-      }
-      // Clear any previous slot settings
-      this.querySelectorAll('rt-itemdata').forEach((element) => {
-        element.removeAttribute('slot');
-      });
+        // 'this' will be the event Object and should contain the node for the order form
+        const orderNode = this.orderNode;
 
-      // If no ID is provided then the function can clean up and stop here
-      if (!newItem) {
-        // Close the dialog if Event has no value for details.id
-        this.#_details.close();
-        return
-      }
+        if (orderNode) {
+          // Initialise and display dialog if ID is sent
+          if (e.detail.id) {
+            const newItem = e.detail.id;
 
-      // Get node for selected data
-      const newData = this.querySelector(`rt-itemdata#${newItem}`)
-      // Slot in requested product data
-      newData.setAttribute('slot', 'active-data');
+            // Clear any previous slot settings
+            orderNode.querySelectorAll('rt-itemdata').forEach(el => el.removeAttribute('slot'));
 
-      // Convert this.#_cartContents to 2D array -> [ [productIDs], [itemcounts] ]
-      const cartItems = this.#_cartContents.reduce((acc, cur) => {
-        acc[0].push(cur.prodID);
-        acc[1].push(cur.count);
-        return acc;
-      }, [[], []]);
-
-      // Determine any relevent data already in cart for this product
-      // Cycle through all itemLines for this product
-      newData.querySelectorAll('rt-itemline').forEach((item) => {
-        // Search for item in the cart?
-        const itemIndex = cartItems[0].indexOf(item.$attr('prodid'));
-        // Update displayed value to value found
-        item.count = (itemIndex > -1) ? cartItems[1][itemIndex] : '0';
-      });
-      this.#detailsButtonDisplay()
-
-      // Display the dialog
-      this.#_details.showModal();
+            // Get node for selected data
+            const newData = orderNode.querySelector(`rt-itemdata#${newItem}`)
+            // Slot new data
+            newData.setAttribute('slot', 'active-data');
+            // Get all item lines for this product
+            newData.querySelectorAll('rt-itemline').forEach(item => {
+              // Search for item in the cart, if found then use found count else set to zero.
+              item.count = orderNode.#cartContents.has(item.$attr('prodid')) ? orderNode.#cartContents.get(item.$attr('prodid')) : 0;
+              // Setting highlighting based on line count
+              item.render();
+            });
+            // Set details button to disabled
+            orderNode.#detailsButtonDisplay();
+            // Display the dialog
+            orderNode.#_details.showModal();
+            // Close the dialog if Event has no value for ID
+          } else orderNode.#_details.close();
+        }
+        // Close the dialog if function called manually
+      } else this.#_details.close();
+      // console.log(this)
     }
 
     //--- #detailsUpdateCart
-    // Check for itemLine elements of the currently active product that have changed and update cart as appropriate
+    // Check for itemLine elements of the currently active product that have changed and update this.#cartContents as appropriate.
+    // If cart has changed (should be the case) then update Storage Object and rebuild visible cart
     #detailsUpdateCart() {
-      // Get any updated lines (should be > 0)
-      const updatedLines = this.querySelectorAll('[slot="active-data"] rt-itemline[updated]');
-      // Shouldn't be able to click button if aero elements returned so this check is just for sanity
-      if (updatedLines.length > 0) {
-        updatedLines.forEach(node => {
-          // Update the currentorder Storage object with the new value?
-          this.#cartCurOrderStorUpdate(new Map([
-            ['prodID', node.$attr('prodid')],
-            ['count', node.hasAttribute('count') ? parseInt(node.$attr('count')) : 0]
-          ]));
-          // Mark node as processed
-          node.removeAttribute('updated');
-        });
-        // Save the current order data to local Storage object
-        if (this.#_cartContents.length > 0) localStorage.setItem('currentOrder', JSON.stringify(this.#_cartContents));
-        // If this.#_cartContents is empty then delete Storage object
-        else localStorage.removeItem('currentOrder');
-        // Rebuild cart using latest data
-        this.#cartRebuild();
-      }
-      // Close the dialog
-      this.#detailsInitItemValues();
     }
 
     //--- #formShow
@@ -384,7 +385,7 @@ customElements.define(compName,
       // Continue if form found
       if (this.#_form) {
         // Collect all possible field types
-        const nodes = this.#_form.querySelectorAll('rt-form-field[required], rt-pickup-locations');
+        const nodes = this.#_form.querySelectorAll('rt-form-field[required], rt-pickuplocations');
         // Check validity of each field type and set focus to first field to fail check
         for (const el of nodes) {
           // Run checkValidity() for element
@@ -411,17 +412,12 @@ customElements.define(compName,
       if (details) {
         // Set 'savefields' boolean
         this.#_form.querySelector('#savefields').checked = true;
-        // Get stored details
-        const productDetailsObj = JSON.parse(details);
-        // Repopulate details in to form
-        for (const [key, value] of Object.entries(productDetailsObj)) {
-          this.#_form.querySelector(`[name=${key}]`).value = value;
-        }
+        // Repopulate details in to form from stored details
+        this.$JSON2map(details).forEach((value, key) => this.#_form.querySelector(`[name=${key}]`).value = value)
       }
       // Bring form to front
       this.#formShow(true);
-      // Hide the cart
-      //this.#_sR.querySelector('div#cart').style.display = 'none';
+      if (this.#mobile) this.#cartToggle();
     }
 
     //--- #orderDispatch
@@ -438,7 +434,7 @@ customElements.define(compName,
           name: 'neworder',
           detail: {
             person: Object.fromEntries(formValues.entries()),
-            order: this.#_cartContents
+            order: Object.fromEntries(this.#cartContents)
           }
         });
       } else console.warn(`Form submission not valid - ${valid.get('field')}`);
@@ -455,6 +451,7 @@ customElements.define(compName,
       const detailsForm = this.querySelector('div[slot="user-form"]');
       if (detailsForm) {
         this.#_sR.querySelector('form#user-form').append(detailsForm);
+        detailsForm.removeAttribute('slot');
       } else {
         console.error('User details form is missing!!');
         this.#_sR.querySelector('#menu-items-container').append(document.createRange().createContextualFragment('<h1 style="color: red;">User details form is missing from data file!!</h1>'))
@@ -466,19 +463,19 @@ customElements.define(compName,
       const imgPath = this.querySelector("form-config span#imgpath").textContent;
       // Collect all <rt-itemdata> elements
       const nodes = [...this.querySelectorAll('rt-itemdata')];
-      // ...then create a new <rt-menuitem> element for each, assigned to 'menu-items' slot  
+      // ...then create a new <of-menuitem> element for each item and assign to 'menu-items' slot  
       this.append(...nodes.map(element => {
         let elementAttrs = {
           id: `mi-${element.id}`,
           slot: 'menu-items'
         };
-        // Attempt to retrieve image
+        // Has an <img> tag been provided for this item? 
         let imgNode = element.querySelector('img')
         // Add bgimg attribute if img element found
         if (imgNode) elementAttrs.bgimg = `${imgPath}/${imgNode.getAttribute('file')}`
-        // Append the new <rt-menuitem> element to the div
+        // Append the new <of-menuitem> element to the div
         return this.$createElement({
-          tag: 'rt-menuitem',
+          tag: 'of-menuitem',
           innerHTML: `${element.querySelector('item-title').innerHTML}`,
           attrs: elementAttrs
         })
@@ -486,16 +483,17 @@ customElements.define(compName,
 
       /// Only do this for smaller screens
       // Additional initialisation for mobile client
-      if (window.matchMedia("(max-width: 430px)").matches) {
+      if (this.#mobile) {
         // Add cart toggle when cart-title clicked
-        this.#_cart.querySelector('#cart-title').addEventListener('click', () => this.#cartToggle());
+        const _cartTitle = this.#_cart.querySelector('#cart-title')
+        _cartTitle.addEventListener('click', () => this.#cartToggle());
         // 200ms delay to ensure cart title has rendered (yuck!)
         setTimeout(() => {
           // Determine padding and border sizes
           const cartStyle = getComputedStyle(this.#_cart);
           const cartMod = (parseInt(cartStyle.paddingTop) * 2) + (parseInt(cartStyle.borderLeftWidth) * 2);
           // Determine size of cart-title and add adjustment for padding and borders
-          const cartTitleSize = `${(parseFloat(cartTitle.getBoundingClientRect().height) + cartMod).toFixed(0)}px`;
+          const cartTitleSize = `${(parseFloat(_cartTitle.getBoundingClientRect().height) + cartMod).toFixed(0)}px`;
           // Set CSS variable for minimized cart size - will cause 'expanding' transition
           this.#_cart.style.setProperty('--MINIMIZED-CART', cartTitleSize);
           // Unhide the cart div to see transition
@@ -516,13 +514,13 @@ customElements.define(compName,
     // Catch event and send details on for cart modification
     #orderModifyCurrent(e) {
       e.stopPropagation();
-      this.#cartCurOrderStorUpdate(new Map([
+      this.#cartCurOrderUpdate(new Map([
         ['prodID', e.detail.prodID],
         ['count', e.detail.count]
       ]));
       // Save the current order data to local Storage object
-      if (this.#_cartContents.length > 0) localStorage.setItem('currentOrder', JSON.stringify(this.#_cartContents));
-      // If this.#_cartContents is empty then delete Storage object
+      if (this.#cartContents.size > 0) localStorage.setItem('currentOrder', this.$map2JSON(this.#cartContents));
+      // If this.#cartContents is empty then delete Storage object
       else localStorage.removeItem('currentOrder');
       this.#cartTotal();
     }
@@ -531,15 +529,18 @@ customElements.define(compName,
     // Reload the last order dispatched
     #orderRecover() {
       // Fill the currentOrder storage item with the contents from lastOrder
-      if (localStorage.getItem('lastOrder')) localStorage.setItem('currentOrder', localStorage.getItem('lastOrder'))
+      if (localStorage.getItem('lastOrder')) localStorage.setItem('currentOrder', localStorage.getItem('lastOrder'));
+      // Store currentOrder in memory
+      this.#cartContents = this.$JSON2map(localStorage.getItem('currentOrder'))
       // Rebuild cart
       this.#cartRebuild();
     }
 
+    ///+++ Getters
+    // Expose #cartContents for reading
+    get cartContents() { return this.#cartContents }
 
-    /// ### PUBLIC METHODS
-
-    get cartContents() { return this._cartExposed; }
+    ///+++ PUBLIC METHODS
 
     //--- accepted
     // Reset the component once order has been accepted
@@ -547,46 +548,77 @@ customElements.define(compName,
     accepted() {
       // Set last order on the user's local storage to current order
       localStorage.setItem('lastOrder', localStorage.getItem('currentOrder'));
+
       // Clear the cart
       localStorage.removeItem('currentOrder');
+      this.#cartContents.clear();
       this.#cartRebuild();
-      // Reset display
-      this.#formShow(false);
-      // Save user details if chosen
+
+      /// Reset form
+      // Is save details checked?
       const saveFields = this.#_sR.querySelector('#savefields');
-      // If yes then put details in object and store as JSON string
       if (saveFields && saveFields.checked) {
-        const fields = [...this.#_sR.querySelectorAll(`#details-form form-field,textarea`)];
-        const output = fields.reduce((acc, el) => ({ ...acc, [el.name]: el.value }), {});
-        localStorage.setItem('user-details', JSON.stringify(output));
+        // If yes then...
+        // Collect field nodes
+        const fields = [...this.#_sR.querySelectorAll(`#formfields :is(rt-form-field, textarea)`)];
+        // Create Map of values from array of nodes
+        const output = fields.reduce((acc, el) => acc.set(el.name, el.value), new Map());
+        // JSON can't store a Map so convert to object 
+        localStorage.setItem('user-details', this.$map2JSON(output));
+
         // If no then clear any existing data
       } else localStorage.removeItem('user-details');
+
       // Reset the form elements
       this.#_form.reset();
+      // Reset display
+      this.#formShow(false);
+
       //DEBUG
       console.log('Form Submitted!');
     }
 
     //--- loadMenu
     // Recover the order form data from the enclosing component
-    // This should not called until the enclosing component receives a 'formready' event
+    // This should be called once the enclosing component receives a 'formready' event
     async loadMenu(url) {
       // Check datafile 
       try {
         if (typeof url === 'undefined') throw new Error('No Datafile', { cause: 'nofile' })
-        else {
-          const response = await fetch(url)
-          // Do not attempt to parse file if server resonse is not 200
-          if (!response.ok) throw new Error("Datafile URL is not valid", { cause: 'invalid' });
-          const htmlText = await response.text();
-          // Create document fragment from file text
-          const frag = document.createRange().createContextualFragment(htmlText);
-          // Append fragment to lightDOM 
-          this.appendChild(frag);
-          // Build order form from data in lightDOM and in local storage
-          this.#orderInitialise();
-          this.style.display = 'inline-block';
-        }
+
+        const response = await fetch(url)
+        // Do not attempt to parse file if server resonse is not 200
+        if (!response.ok) throw new Error("Datafile URL is not valid", { cause: 'invalid' });
+
+        const htmlText = await response.text();
+        // Create document fragment from file text
+        const frag = document.createRange().createContextualFragment(htmlText);
+        // Append fragment to lightDOM 
+        this.appendChild(frag);
+
+        // Determine all component dependancies from menu data 
+        //  Get all nodes in this components LightDOM and convert from nodeList to array
+        // 'Set' used to remove duplicates) 
+        const dependancies = [...new Set(Array.from(this.querySelectorAll('*'))
+          //   Convert nodes to tagNames and set non-components to 'undefined'
+          .map(el => {
+            const tagName = el.tagName.toLowerCase()
+            if (tagName.indexOf('rt-') === 0) return tagName
+          })
+          // remove 'undefined' elements
+          .filter(el => el)
+        )];
+        //  Load all modules found 
+        await Promise.all(dependancies.map(async (depComp) => {
+          try {
+            await import(`${basePath}/components/${depComp}/index.js`);
+          } catch (e) {
+            throw `Component "${compName}" could not load dependency "${depComp}" so stopping!!`;
+          }
+        }));
+
+        // Build order form from data in lightDOM and in local storage
+        this.#orderInitialise();
       } catch (e) {
         console.error(e);
         let output;
@@ -595,14 +627,17 @@ customElements.define(compName,
             output = '<h1 style="color: red;">Datafile URL not provided</h1>';
             break;
           case 'invalid':
-            output = '<h1 style="color: red;">Datafile URL not found</h1>';
+            output = '<h1 style="color: red;">Datafile URL is not valid</h1>';
             break;
+          default:
+            output = '';
         }
         const frag = document.createRange().createContextualFragment(output);
         this.#_sR.querySelector('#menu-items-container').appendChild(frag);
-        this.style.display = '';
-        return false
       }
+
+      // Unhide the menu
+      this.style.display = 'inline-block';
     }
   }
 );

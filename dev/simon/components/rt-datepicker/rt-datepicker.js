@@ -25,26 +25,28 @@ customElements.define(compName,
             // Make shadowRoot accessible via private class field
             this.#_sR = this.attachShadow({ mode: "open" })
             this.#_sR.append(this.$getTemplate());
-            this.#_aL = this.#_sR.querySelector('#al');
-            this.#_aR = this.#_sR.querySelector('#ar');
-
+            
             // Allow form participation
             this.#_internals = this.attachInternals();
-
+            
             // Initialise other private class fields
             this.#_eventBus = this.#_sR.querySelector('#container');
-            const maxWeek = this.$attr('maxweek');
-            this.#_eventBus._maxWeek =  maxWeek !== null ? parseInt(maxWeek) - 1 : undefined;
+            this.#_aL = this.#_sR.querySelector('#al');
+            this.#_aR = this.#_sR.querySelector('#ar');
             // Initialise property that can be accessed by children via the parentNode property
             this.#_eventBus._week = 0;
-            this.#_eventBus._locale = this.$attr('locale') || undefined;
-
+            
+            
             //### Event Listners
             this.#_aL.addEventListener('click', () => this.#arrowRespond(-1));
             this.#_aR.addEventListener('click', () => this.#arrowRespond(1));
-            // this.addEventListener('datepicked', (e) => this.#dpRespond(e));
-            this.addEventListener('datepicked', this.#dpRespond);
-
+            // Create event object 
+            const datePickFunc = {
+                handleEvent: this.#choiceRespond,
+                pickerNode: this
+            }
+            this.addEventListener('datepicked', datePickFunc);
+            
             // Mark days to always disable
             let invalidDays = [0, 6]; // Default - Sat & Sun
             // Overwrite default if attribute specified
@@ -56,21 +58,26 @@ customElements.define(compName,
             const dateNodes = this.#_sR.querySelectorAll('dp-date');
             // Set all invalid days. MOD allows for display of more than 1 week in picker
             dateNodes.forEach(node => { if (invalidDays.includes((node.getAttribute('day')) % 7)) { node.setAttribute('invalid', ''); } });
-
+            
         }
-
+        
         connectedCallback() {
             // Once appended in to form, look for and pull in external style definition
             if (typeof rtForm !== 'undefined' && rtForm.findNode(this, 'form')) rtForm.getStyle(this, rtForm.findNode(this));
+            // Initialise private fields from properties
+            this.#_eventBus._maxWeek = this.$attr('maxweek') ? parseInt(this.$attr('maxweek')) - 1 : undefined;
+            this.#_eventBus._locale = this.$attr('locale') || undefined;
+            // Picker hidden by default
+            this.hidden = true;
         }
 
         //--- formAssociatedCallback
         // triggered when component is associated with (or dissociated from) a form
-        formAssociatedCallback() {
+        formAssociatedCallback(form) {
             // If this is an association then add listener for formData request
-            if (this.#_internals.form) {
+            if (form) {
                 // Set form values when the FormData() contructor is invoked (via submit or new)
-                this.#_internals.form.addEventListener('formdata', (e) => e.formData.set('picked-date', this.#_value));
+                form.addEventListener('formdata', (e) => e.formData.set('picked-date', this.#_value));
             }
         }
 
@@ -78,6 +85,7 @@ customElements.define(compName,
         // respond to the enclosing form being reset
         formResetCallback() {
             this.#clearChosen();
+            this.hidden = true;
             // Reset week and inform all <dp-date> components of the change
             this.#_eventBus._week = 0;
             this.$dispatch({
@@ -109,6 +117,15 @@ customElements.define(compName,
             });
         }
 
+        //--- #choiceRespond
+        // Respond to a date being chosen
+        #choiceRespond(e) {
+            // Store chosen value
+            this.pickerNode.#_value = this.pickerNode.$localeDate(e.detail.date, this.pickerNode.#_eventBus._locale, { weekday: 'short', month: 'short', year: 'numeric', day: 'numeric' });
+            // Inform all <dp-date> about choice
+            this.pickerNode.#dispatchChoice(e.detail.day);
+        }
+
         //--- #clearChosen
         // Tell all <dp-date> components to clear any highlight and clear form value
         #clearChosen() {
@@ -116,27 +133,18 @@ customElements.define(compName,
             this.#dispatchChoice('-1');
             // Clear the form value
             this.#_value = null;
-        }
+        }    
 
         //--- #dispatchChoice
-        // Tell all <dp-date> components to clear highlight if not chosen
+        // Tell all <dp-date> components to highlight if chosen
         #dispatchChoice(day) {
             this.$dispatch({
                 name: 'choiceMade',
                 detail: { day },
                 composed: false,
                 eventbus: this.#_eventBus
-            })
-        }
-
-        //--- #dpRespond
-        // Respond to a date being chosen
-        #dpRespond(e) {
-            // Store chosen value
-            this.#_value = this.$localeDate(e.detail.date, this.#_eventBus._locale, { weekday: 'short', month: 'short', year: 'numeric', day: 'numeric' });
-            // Inform all <dp-date> about choice
-            this.#dispatchChoice(e.detail.day);
-        }
+            })    
+        }    
 
         //+++ Expose some standard form element properties and methods
         get value() { return this.#_value; }
@@ -146,7 +154,7 @@ customElements.define(compName,
         //get form() { return this.#_internals.form; }
         //get validity() { return this.#_internals.validity; }
 
-        // Check validity of value provided
+        // Check validity - valid if value provided
         checkValidity() {
             return new Map([
                 ['valid', this.#_value ? true : false],
@@ -156,6 +164,9 @@ customElements.define(compName,
 
         //reportValidity() { return this.#_internals.reportValidity(); }
         focus() { this.#_sR.querySelector('#container').focus({ focusVisible: true }) };
+
+        // Allow the component to be manually reset (needed if sub-component)
+        reset() { this.formResetCallback() };
 
     }
 );
