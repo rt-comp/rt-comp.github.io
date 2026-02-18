@@ -7,9 +7,9 @@ Each component is expected to be loaded as a dynamic module (`import()`) and to 
 /
 |-components/
 |  |- componentName/  
-|  |  |- index.js  
-|  |  |- componentName.html  
-|  |  |- componentName.js
+|     |- index.js  
+|     |- componentName.html  
+|     |- componentName.js
 |-modules/
 ```
 Where ***componentName*** is the name of the custom tag.  

@@ -1,49 +1,44 @@
 [< Back](README.md)
 # index.js
 
-This file is used to initiating the loading of this module.
+This file is present in the component directory and is used to initiating the loading of this module.
 
-It depends on the ***rtlib*** module so every file contains the following `async` function that ensures the module has been loaded before continuing
+The first thing to do is define any component dependencies and/or additional modules to request.  An example could be...
 
 ```js
-// ===== Import all required modules and components
-
-// --- initialise
-// An 'async' function to allow use of 'await' for module load
-async function initialise(comp, options = {}) {
-  try {
-    // Load base module if not already loaded
-    if (typeof rtlib === 'undefined') window.rtlib = await import(`${comp.split('/').slice(0, -3).join('/')}/modules/rt.mjs`)
-    // Initialise component
-    rtlib.init(comp, options.dependancies, options.additionalModules);
-  } catch (e) {
-    console.warn(e);
-  }
-}
-```
-The main code that follows depends on what the component requires but a component that utilises all the functionality may look like
-```js 
-//--- MAIN
+// Define options for <rt-appeltaart>
 const options = {
   // Required components this component depends on
   dependancies: [
     'rt-orderform',
     'rt-datepicker'
   ],
-  // Modules desired in addition to base module and base class
+  // Modules desired in addition to library module and base class definition
   additionalModules: [
     {
-      label: 'rtform',
+      label: 'rtForm',
       file: 'rt_form.mjs'
     }
   ]
 }
-// Start the initialisation
-initialise(import.meta.url, options);
 ```
-All properties of `options` and `options` itself are optional so the main code could be as simple as
+
+The actual initialisation of the component is accomplished using the `init()` functions in the ***rtlib*** module.  This means that the module has to exist, and must be loaded if not, before initialisation can continue
+
 ```js
-//--- MAIN
 // Start the initialisation
-initialise(import.meta.url);
+try {
+  // Load base module if not already loaded
+  if (typeof rtlib === 'undefined') window.rtlib = await import(`${import.meta.url.split('/').slice(0, -3).join('/')}/modules/rt.mjs`);
+  // Initialise component
+  rtlib.init(import.meta.url, options);
+} catch (e) {
+  console.error(e);
+  throw e
+}
+```
+
+All properties of `options` and `options` itself are optional so, if it can be reasonably assumed that the ***rtlib*** module has already been loaded, the main code could be as simple as
+```js
+rtlib.loadComponent(import.meta.url);
 ``` 
