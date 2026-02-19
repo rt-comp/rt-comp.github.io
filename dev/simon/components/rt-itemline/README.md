@@ -1,7 +1,10 @@
-# Component: *itemline*
+# Component: *rt-itemline*
 A component that displays the data for one line of a product variety in the product data dialog.
 
-The value initially mirrors that in cart.  The valueis alterable but any changes will not be saved to the cart until the 'Aanpassen' button is clicked.  If the dialog is closed using the 'X' then any changes will be discarded.
+The quantity value is taken from **#cartcontents** when the dialog is opened.  
+If the prodid is not found then the value is displayed as 0.  
+
+Any changes made in the dialog are only save if the 'Aanpassen' button is clicked otherwise any change is discarded when the dialog is closed.
 
 If this item has a *count* > 0 then text is displayed in **BOLD**.
 
@@ -20,13 +23,16 @@ If this item has a *count* > 0 then text is displayed in **BOLD**.
 
 ---
 ### Events:
-- Dispatched: *None*
+- Dispatched: 
 
+|Name||Description|
+| :--- | --- | :--- |
+|*updatecountitem*|-|Tell orderform that count has changed|
 - Listened:
 
 |Name||Description|
 | :--- | --- | :--- |
-|*updatecount*|-|Respond to event from plus/minus button press|
+|*updatecount*|-|Respond to event from plus/minus button being pressed|
 ---
 ### File Dependecies:  
 - rt_baseclass.js  
@@ -35,6 +41,8 @@ If this item has a *count* > 0 then text is displayed in **BOLD**.
 
 ---
 ### Style Defaults:  
+The following shows the default CSS that is applied to the component and the template indicates the elements that can be modified by adding external style overrides.
+#### Default CSS:
 ```css        
 #container {
     display: grid;
@@ -59,8 +67,8 @@ span#count {
     user-select: none;
 }
 ```
----
-### Template:  
+
+#### Template:  
 ```html
 <div id="container">
     <rt-plusminus>
@@ -72,3 +80,26 @@ span#count {
     </span>
 </div>
 ```
+---
+### Private Functions
+---
+#### #updateCount(e)
+Respond when +/- pressed
+|Parameter| |Description|
+| :--- | --- | :--- |
+|*e*|-|An event|
+
+When the quantity is changed then the following happens
+- The cart is checked to see if the current quantity of this item differs
+- If there is a difference between current and cart quantities then item is flagged as updated
+- The item is re-rendered to reflect new quantity status
+- Tell the orderform that the quantity has been changed
+
+---
+### Public Functions
+---
+#### render()
+Display text as bold if quantity becomes greater than 0.  
+Revert to standard when quantity becomes 0. 
+
+---
