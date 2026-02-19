@@ -1,9 +1,9 @@
 // ================================================================
-// === line-item (displayed in cart)
+// === of-cartitem
 const [compName, basePath] = rtlib.parseCompURL(import.meta.url);
 
 customElements.define(
-    compName,
+    compName.slice(compName.lastIndexOf('/') + 1),
     class extends rtBC.RTBaseClass {
         #_sR
         #_counter
