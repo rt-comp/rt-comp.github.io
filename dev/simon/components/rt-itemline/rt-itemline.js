@@ -32,8 +32,7 @@ customElements.define(compName,
         //--- connectedCallback
         connectedCallback() {
             // Look for and pull in external style definition
-            this.#_orderNode = rtForm.findNode(this);
-            rtForm.getStyle(this, this.#_orderNode);
+            if (typeof rtForm !== 'undefined') rtForm.getStyle(this, rtForm.findNode(this));
             // Display price in Euro
             this.#_sR.querySelector('#prijs').innerHTML = `${this.$euro((parseInt(this.$attr('prijs')) / 100))}`;
         }
@@ -46,7 +45,7 @@ customElements.define(compName,
                 e.stopImmediatePropagation();
 
                 // Get new value of count from plus-minus component
-                const newCount = parseInt(this.count);
+                const newCount = this.count;
 
                 /// Check if newCount matches value in the cart
                 // Is prodid already in cart?
@@ -73,7 +72,7 @@ customElements.define(compName,
         // Set highlighting if necessary
         render() {
             // Highlight line if count > 0
-            if (parseInt(this.count) > 0) {
+            if (this.count > 0) {
                 this.#_sR.querySelector('#container').style.fontWeight = 'bold';
             } else {
                 this.#_sR.querySelector('#container').style.fontWeight = '';
@@ -83,8 +82,8 @@ customElements.define(compName,
 
         //+++ Getters/Setters
         // Access value of count maintained by plus-minus component
-        get count() { return this.#_counter.$attr('count') }
-        set count(c) { this.#_counter.$attr('count', c) }
+        get count() { return parseInt(this.#_counter.$attr('count')) }
+        set count(c) { this.#_counter.$attr('count', String(c)) }
 
     }
 );
