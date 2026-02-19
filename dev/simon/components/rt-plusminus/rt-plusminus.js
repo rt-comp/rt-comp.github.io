@@ -34,31 +34,40 @@ customElements.define(
                 _div.style.backgroundColor = custBgCol || '';
             }
 
-            // Look out for changes to 'count' attribute
-            new MutationObserver(this.#countChange).observe(this, { attributes: true, attributeFilter: ['count'] });
-
             // Initialise 'count' attribute
             if (!this.$attr('count')) this.$attr('count', '0');
+
+            // Look out for further changes to 'count' attribute
+            new MutationObserver(this.#countChange).observe(this, { attributes: true, attributeFilter: ['count'] });
+
 
             // Add onClick events to plus and minus
             this.#_sR.querySelector('#plus').addEventListener('click', () => this.#buttonPressed(1));
             this.#_sR.querySelector('#minus').addEventListener('click', () => this.#buttonPressed(-1));
         }
-        
+
         connectedCallback() {
             // Look for and pull in external style definition
             if (typeof rtForm !== 'undefined') rtForm.getStyle(this, rtForm.findNode(this));
 
-            // Work with CSS variables - need to wait for full document to render
+            // Work with CSS variables - need to wait for document to render
             setTimeout(() => {
-                // Get value for MAX-COUNT
-                this.#_maxCount = parseInt(getComputedStyle(this.#_sR.querySelector('#container')).getPropertyValue('--PM-MAX-COUNT'));
+                // Get computed style for this instance
+                const compStyle = getComputedStyle(this);
+                // Determine value for MAX-COUNT
+                if (compStyle.getPropertyValue('--PM-MAX-COUNT')) this.#_maxCount = parseInt(compStyle.getPropertyValue('--PM-MAX-COUNT'))
+                else this.#_maxCount = 10;
                 // Change quantity number position if specified
-                const pos = getComputedStyle(this).getPropertyValue('--PM-POS');
-                if (pos.toLowerCase() === 'left')
-                    this.#_sR.querySelector('div').insertAdjacentElement('afterbegin', this.#_sR.querySelector('#count'));
-                if (pos.toLowerCase() === 'right')
-                    this.#_sR.querySelector('div').insertAdjacentElement('beforeend', this.#_sR.querySelector('#count'));
+                let pos;
+                switch (compStyle.getPropertyValue('--PM-POS')) {
+                    case 'left':
+                        pos = 'afterbegin';
+                        break;
+                    case 'right':
+                        pos = 'beforeend';
+                        break;
+                }
+                if (typeof pos !== 'undefined') this.#_sR.querySelector('div').insertAdjacentElement(pos, this.#_sR.querySelector('#count'));
             });
         }
         //+++ End Of Lifecycle Events
@@ -89,10 +98,10 @@ customElements.define(
             }
         }
 
-        // Update displayed text when 'count' attribute changes
+        // Update displayed count text when 'count' attribute changes - via MutationObserver
         #countChange(record) {
-            // 'this' is the MutationRecords Array so need to get the target node
-            const node = record[0].target
+            // 'this' is the MutationObserver so need to get the target node from the MutationRecord
+            const node = record[0].target;
             node.#_sR.querySelector('#count').textContent = node.$attr(record[0].attributeName);
         }
     }
