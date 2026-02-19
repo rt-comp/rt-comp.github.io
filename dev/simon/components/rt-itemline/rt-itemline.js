@@ -32,7 +32,8 @@ customElements.define(compName,
         //--- connectedCallback
         connectedCallback() {
             // Look for and pull in external style definition
-            if (typeof rtForm !== 'undefined') rtForm.getStyle(this, rtForm.findNode(this));
+            this.#_orderNode = rtForm.findNode(this);
+            rtForm.getStyle(this, this.#_orderNode);
             // Display price in Euro
             this.#_sR.querySelector('#prijs').innerHTML = `${this.$euro((parseInt(this.$attr('prijs')) / 100))}`;
         }
