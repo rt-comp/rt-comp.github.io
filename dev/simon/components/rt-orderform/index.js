@@ -8,7 +8,7 @@ const comp = compUrlArray[compUrlArray.length - 2];
 const options = {
   dependancies: [
     [comp, 'of-menuitem'],
-    'rt-lineitem'
+    [comp, 'of-cartitem']
   ]
 }
 

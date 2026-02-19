@@ -1,9 +1,9 @@
 // ================================================================
-// === line-item (displayed in cart)
+// === of-cartitem
 const [compName, basePath] = rtlib.parseCompURL(import.meta.url);
 
 customElements.define(
-    compName,
+    compName.slice(compName.lastIndexOf('/') + 1),
     class extends rtBC.RTBaseClass {
         #_sR
         #_counter
@@ -45,20 +45,21 @@ customElements.define(
 
         //--- #deleteMe
         // Respond to click on delete icon
-        // Set count to zero & signal that value has changed
         #deleteMe() {
+            // Set count to zero
             this.lineNode.count = 0;
+            // Process the new count value
             this.lineNode.#update();
         }
 
         //--- #render
         // Initialise
         #render() {
+            // Convert unit price to integer
             const unit = parseInt(this.$attr('unit'));
-            const count = parseInt(this.count);
 
             this.#_sR.querySelector('#unit').innerHTML = `${(this.$euro(unit / 100))}`;
-            this.#_sR.querySelector('#total').innerHTML = `${(this.$euro((count * unit) / 100))}`;
+            this.#_sR.querySelector('#total').innerHTML = `${(this.$euro((this.count * unit) / 100))}`;
             this.#_sR.querySelector('img').src = `${basePath}/components/${compName}/imgs/trashcan.jpeg`;
         }
 
@@ -71,18 +72,18 @@ customElements.define(
                 name: 'cartmod',
                 detail: {
                     prodID: this.$attr('prodid'),
-                    count: parseInt(this.count)
+                    count: this.count
                 }
             });
-            // Recalculate line values
-            if (this.count > 0 ) this.#render();
-            else this.remove();
+            // If current count is zero then remove this instance else re-render
+            if (this.count === 0) this.remove();
+            else this.#render();
         }
 
         //+++ Getters/Setters
-        // Current value of 'count' attribute in plus-minus component
-        get count() { return this.#_counter.$attr('count') }
+        // Current value of 'count' attribute in plusminus component
+        get count() { return parseInt(this.#_counter.$attr('count')) }
         // Modify 'count' attribute of plus-minus component
-        set count(c) { this.#_counter.$attr('count', c) }
+        set count(c) { this.#_counter.$attr('count', String(c)) }
 
     });

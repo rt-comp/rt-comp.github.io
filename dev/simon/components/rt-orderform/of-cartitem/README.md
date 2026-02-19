@@ -1,5 +1,5 @@
-# Component: *line-item*
-A component that is designed for displaying a row of data in the cart.
+# Component: *of-cartitem*
+A component for displaying a row of data in the cart.
 
 The quantity value is alterable within the cart and any changes will be reflected stored cart contents immediately.
 

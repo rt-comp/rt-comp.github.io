@@ -57,7 +57,7 @@ customElements.define(compName,
         e.stopPropagation();
         this.#detailsButtonDisplay()
       });
-      //___ cartmod - Respond to +/- presses in a <rt-lineitem> and re-render cart
+      //___ cartmod - Respond to +/- presses in a <of-cartitem> and re-render cart
       this.#_cart.addEventListener('cartmod', (e) => this.#orderModifyCurrent(e));
 
       /// Button Actions
@@ -115,7 +115,7 @@ customElements.define(compName,
       // initialise as local global
       let newBut;
       // Is the cart empty?
-      const cartEmpty = this.querySelectorAll('rt-lineitem').length === 0;
+      const cartEmpty = this.querySelectorAll('of-cartitem').length === 0;
 
       // Determine correct button to show
       switch (true) {
@@ -192,7 +192,7 @@ customElements.define(compName,
     #cartRebuild() {
       // console.log('rebuilding...')
       // Delete all current cart contents
-      const currentCartContents = [...this.querySelectorAll('rt-lineitem')];
+      const currentCartContents = [...this.querySelectorAll('of-cartitem')];
       currentCartContents.forEach((node) => node.remove());
 
       // Initialise order total
@@ -219,7 +219,7 @@ customElements.define(compName,
 
           // create new node for appending
           newNodes.push(this.$createElement({
-            tag: 'rt-lineitem',
+            tag: 'of-cartitem',
             innerHTML: itemText,
             attrs: {
               slot: 'cart',
@@ -251,7 +251,7 @@ customElements.define(compName,
 
     #cartTotal() {
       let cartTotal = 0;
-      this.querySelectorAll('rt-lineitem').forEach((node) => {
+      this.querySelectorAll('of-cartitem').forEach((node) => {
         cartTotal += parseInt(node.$attr('unit')) * parseInt(node.count);
       });
       this.#_sR.querySelector('#order-total-amount').innerHTML = this.$euro(cartTotal / 100);
