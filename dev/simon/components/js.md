@@ -1,7 +1,10 @@
 [< Back](README.md)
 
 # elementName.js
-This is the actual definition of your component.
+This is the actual definition of your component and contains all the code required for the operation of the component.  This can include 
+- Functions
+- Listeners
+- Fields
 
 Typically, this file will have a base structure of
 ```js
@@ -29,7 +32,7 @@ customElements.define(
     }
 );
 ```
-If you are not likely to use the `shadowRoot` a significant amount then you could abbreviate this to
+If the `shadowRoot` is not used outside of the `constructor()` then could be abbreviate to
 ```js
 // Get component name from directory name
 const [compName] = rtlib.parseCompURL(import.meta.url);

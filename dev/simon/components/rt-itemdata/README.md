@@ -1,32 +1,38 @@
-A component that handles the display of data for a product
+# Component: *rt-itemdata*
 
-Attributes:
-- Required:
-    - id
-        - Must be unique for the rt-orderform
-- Optional: None
+A component that defines how the dialog for product details is formed and slots in some information
 
-Events:
-- Dispatched: None
-- Listened: None
+### Style Defaults:  
+The following shows the default CSS that is applied to the component and the template indicates the elements that can be modified by adding external style overrides.
+#### Default CSS:
+```css        
+div#title {
+    font-weight: bold;
+    font-size: large;
+    text-transform: capitalize;
+    padding: 5px;
+}
+div#desc {
+    padding: 5px;
+}
+div#varieties {
+    display: flex;
+    flex-direction: column;
+}
+```
 
-Dependancies: 
-- item-variety
-
-Notes:
-HTML of the following form is expected
-
-<item-data id="productName1">
-    <item-title>Product Name</item-title>
-    <item-desc>Description of product</item-desc>
-    <img class="icon" file="imageFilename">
-    <item-variety value="varietyDescription" desc="extendedDescription">
-        ...
-    </item-variety>
-    ...
-    <item-variety value="other" desc="thing">
-        ...
-    </item-variety>  
-</item-data>
-
-NB if multiple <item-title> and/or <item-desc> are provided then the component may render incorrectly.
+#### Template:  
+```html
+<div id="title">
+    <slot name="title"></slot>
+</div>
+<div id="desc">
+    <slot name="desc"></slot>
+</div>
+<div id="varieties">
+    <slot></slot>
+</div>
+<div id="footer">
+    <slot name="footer"></slot>
+</div>
+```
