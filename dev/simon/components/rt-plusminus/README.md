@@ -20,15 +20,15 @@ Any change to this atttribute will be reflected into the ShadowDOM via a ***Muta
 
 ---
 ### Events:
-- Dispatched: 
-    - "updatecount"
-    \- Send a value to adjust a listening component's count
+- **Listened:**  
+    - ***plus_click***  
+    Dispatch "updatecount" with a value of 1  
+    - ***minus_click***  
+    Dispatch "updatecount" with a value of -1  
 
-- Listened:
-    - "plus_click"
-       \- Dispatch "updatecount" with a value of 1
-    - "minus_click"
-        \- Dispatch "updatecount" with a value of -1
+- **Dispatched:**   
+    - ***updatecount***  
+    Send a value to adjust a listening component's count
 
 ---
 ### File Dependecies:  
