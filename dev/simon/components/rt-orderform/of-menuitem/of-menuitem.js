@@ -16,7 +16,7 @@ customElements.define(
       this.addEventListener('click', () => {
         this.$dispatch({
           name: 'initdetails',
-          detail: { id: this.id.slice(3) } // id is prepended with 'mi-'
+          detail: { id: this.id.slice(3) } // remove 'mi-' prepended to id 
         });
       });
     }
