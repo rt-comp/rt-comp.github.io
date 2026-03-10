@@ -30,16 +30,16 @@ async function init(compURL, options = {}) {
     await Promise.all(options.dependancies.map(async (depComp) => {
       try {
         // Load component and adjust path if it is a sub-component
-        await import(`${basePath}/components/${depComp.constructor === Array ? depComp.join('/') : depComp}/index.js`);
-      } catch (e) {
+        //await import(`${basePath}/components/${depComp.constructor === Array ? depComp.join('/') : depComp}/index.js`);
+        return import(`${basePath}/components/${depComp.constructor === Array ? depComp.join('/') : depComp}/index.js`);
+      } catch {
         throw `Component "${compName}" could not load dependency "${depComp}" so stopping!!`;
       }
     }));
+    // Stop timer
+    console.timeEnd(`load Modules for ${compName}`);
   }
 
-  // Stop timer
-  console.timeEnd(`load Modules for ${compName}`);
-  // return
 
   // Load this component
   try {
