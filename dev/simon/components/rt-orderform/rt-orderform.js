@@ -385,7 +385,7 @@ customElements.define(compName,
       // Continue if form found
       if (this.#_form) {
         // Collect all possible field types
-        const nodes = this.#_form.querySelectorAll('rt-form-field[required], rt-pickuplocations');
+        const nodes = this.#_form.querySelectorAll('rt-formfield[required], rt-pickuplocations');
         // Check validity of each field type and set focus to first field to fail check
         for (const el of nodes) {
           // Run checkValidity() for element
@@ -560,7 +560,7 @@ customElements.define(compName,
       if (saveFields && saveFields.checked) {
         // If yes then...
         // Collect field nodes
-        const fields = [...this.#_sR.querySelectorAll(`#formfields :is(rt-form-field, textarea)`)];
+        const fields = [...this.#_sR.querySelectorAll(`#formfields :is(rt-formfield, textarea)`)];
         // Create Map of values from array of nodes
         const output = fields.reduce((acc, el) => acc.set(el.name, el.value), new Map());
         // JSON can't store a Map so convert to object 
