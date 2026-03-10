@@ -1,6 +1,6 @@
 // ================================================================
 // get component name from directory name
-const [compName] = rtlib.parseCompURL(import.meta.url);
+const [compName, basePath] = rtlib.parseCompURL(import.meta.url);
 
 customElements.define(
   compName,
@@ -31,15 +31,8 @@ customElements.define(
       this.#render();
 
       //###### Event Listeners
-      // Update 'times' when a 'location' is selected.
-      // By using an object as the Listener we get two benefits
-      //  - The current context of 'this' can be transferred, like using an arrow function
-      //  - The object can be used to remove the listener, not possible with an arrow function 
-      const changeFunc = {
-        handleEvent: this.#updateRadio,
-        pickLoc: this
-      }
-      this.#_sR.querySelector('#container').addEventListener('change', changeFunc);
+      // Update 'times' display when a 'location' is selected.
+      this.#_sR.querySelector('#container').addEventListener('change', (e) => this.#updateRadio(e));
     }
 
     //--- connectedCallBack
@@ -55,16 +48,7 @@ customElements.define(
       // Only do something if this is an association
       if (this.#_internals.form) {
         // Attach a listener to update the form values for this component when form is submitted
-        this.#_internals.form.addEventListener('formdata', (e) => {
-          // Add location value
-          const location = this.#_sR.querySelector('input[name="location"]:checked');
-          e.formData.append(`pickup-location`, location ? location.value : '');
-          // Add time-slot value
-          const time = this.#_sR.querySelector('input[name="time-slot"]:checked');
-          e.formData.append(`pickup-time`, time ? time.value : '');
-          // Add date value (if present)
-          if (this.#_dates) e.formData.append('pickup-date', this.#_dates.value);
-        });
+        this.#_internals.form.addEventListener('formdata', (e) => this.#sendData(e));
       }
     }
 
@@ -82,41 +66,43 @@ customElements.define(
 
     //--- #render
     // Populate the shadow DOM
-    #render() {
+    async #render() {
       // Find all location entries
       const nodes = [...this.querySelectorAll('pu-loc')];
       // Check there is something to do
       if (nodes.length > 0) {
-        const _createRadioLabel = (name, value) =>
-          this.$createElement({
+        // Local function to create a radio button
+        function _createRadioLabel(el, name, value) {
+          return el.$createElement({
             tag: 'label',
             append: [
-              this.$createElement({
+              el.$createElement({
                 tag: 'input',
                 type: 'radio',
                 name,
                 value,
                 required: true
               }),
-              this.$createElement({
+              el.$createElement({
                 tag: 'span',
                 innerHTML: `&nbsp;${value}`
               })
             ]
-          });
+          })
+        };
 
         // Create location radio buttons
-        this.#_sR.querySelector('fieldset#pickup').append(...nodes.map(element => _createRadioLabel('location', element.id)));
+        this.#_sR.querySelector('fieldset#pickup').append(...nodes.map(element => _createRadioLabel(this, 'location', element.id)));
 
         // Create time slot radio button sets
         this.#_sR.querySelector('fieldset#pu-times').append(...nodes.map(element => {
-          // Declare return value
+          // Declare callback return value
           let newEl;
-          // Get timeslots for radio buttons
+          // Get timeslots for this location
           const innerNodes = [...element.querySelectorAll('time-slot')];
           // Process time slot info into array of nodes
           if (innerNodes.length) {
-            const toAppend = [...innerNodes.map(el => _createRadioLabel('time-slot', el.innerHTML))];
+            const toAppend = [...innerNodes.map(el => _createRadioLabel(this, 'time-slot', el.innerHTML))];
             // Create the <div> to hold this location's time slots and append time slot data nodes
             newEl = this.$createElement({
               tag: 'div',
@@ -134,13 +120,16 @@ customElements.define(
         const puDate = this.querySelector('pu-dates');
         // If found create an rt-datepicker component from the provided attributesß
         if (puDate) {
+          try {
+            await import(`${basePath}/components/rt-datepicker/index.js`);
+          }
+          catch {
+            throw `Component "${compName}" could not load dependency "rt-datepicker" so stopping!!`;
+          }
           // Create object for transfer of attributes to new element
           const attrs = {};
-          const elAttrs = puDate.attributes;
-          for (let x = 0; x < elAttrs.length; x++) {
-            const elAttr = elAttrs.item(x);
-            attrs[elAttr.name] = elAttr.value;
-          }
+          for (const puAttr of puDate.attributes) attrs[puAttr.name] = puAttr.value;
+
           // Append newly created component at end of container
           this.#_sR.querySelector('#container').append(this.$createElement({
             tag: 'rt-datepicker',
@@ -152,37 +141,40 @@ customElements.define(
       }
     }
 
+    //--- #sendData
+    // Send data to form when requested via 'formdata' event
+    #sendData(e) {
+      // Add location value
+      const location = this.#_sR.querySelector('input[name="location"]:checked');
+      e.formData.append(`pickup-location`, location ? location.value : '');
+      // Add time-slot value
+      const time = this.#_sR.querySelector('input[name="time-slot"]:checked');
+      e.formData.append(`pickup-time`, time ? time.value : '');
+      // Add date value (if present)
+      if (this.#_dates) e.formData.append('pickup-date', this.#_dates.value);
+    }
+
     //--- #updateRadio
     // Update pickup times when user selects location
     // Expected that Listener is added with object
     #updateRadio(e) {
-      let pickupLoc = this
       if (e instanceof Event) {
         e.stopPropagation();
-        pickupLoc = this.pickLoc;
         // Was location chosen
         if (e.target.getAttribute('name') === 'location') {
           // Cycle through possible time-slot child nodes, unhide the correct one and hide all the others
           const allNodes = [...e.currentTarget.querySelectorAll('fieldset div')];
-          allNodes.forEach(element => {
-            if (element.id === `rad-${e.target.value}`) element.hidden = false;
-            else element.hidden = true;
-          })
+          allNodes.forEach(node => node.hidden = (node.id === `rad-${e.target.value}`) ? false : true);
 
           // Unhide DIV containing all 'times' on the first time a location is chosen
-          if (pickupLoc.#_times.hidden === true) pickupLoc.#_times.hidden = false;
+          if (this.#_times.hidden === true) this.#_times.hidden = false;
         }
         // When time chosen then display date picker
         if (e.target.getAttribute('name') === 'time-slot') {
           // Unhide date picker on the first time a time-slot is chosen
-          if (pickupLoc.#_dates.hidden === true) pickupLoc.#_dates.hidden = false;
+          if (this.#_dates.hidden === true) this.#_dates.hidden = false;
         }
-        return
       }
-
-      // When called manually, uncheck any previously checked radio buttons
-      const isChecked = pickupLoc.#_sR.querySelectorAll('#container input[name="time-slot"]:checked')
-      if (isChecked) isChecked.checked = false;
     }
 
     //### Expose some standard form element properties and methods

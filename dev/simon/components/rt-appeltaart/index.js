@@ -4,8 +4,7 @@
 const options = {
   // Required components this component depends on
   dependancies: [
-    'rt-orderform',
-    'rt-datepicker'
+    'rt-orderform'
   ],
   // Modules desired in addition to library module and base class definition
   additionalModules: [
