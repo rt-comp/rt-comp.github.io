@@ -450,7 +450,7 @@ customElements.define(compName,
       // Move user-form data into place.  Forms do not function correctly if content is slotted!
       const detailsForm = this.querySelector('div[slot="user-form"]');
       if (detailsForm) {
-        this.#_sR.querySelector('form#user-form').append(detailsForm);
+        this.#_sR.querySelector('form#user-form').replaceChildren(detailsForm);
         detailsForm.removeAttribute('slot');
       } else {
         console.error('User details form is missing!!');
